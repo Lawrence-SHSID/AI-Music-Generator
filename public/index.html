@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Music Generator MVP</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>AI Music Generator MVP</h1>
+      <p class="subtitle">Your Mood, Your Music!</p>
+
+      <section class="card">
+        <h2>1) 输入区</h2>
+        <div class="grid">
+          <label>关键词（逗号分隔）<input id="keywords" value="快乐,草原,现代" /></label>
+          <label>起始三音（空格分隔）<input id="seedNotes" value="C4 E4 G4" /></label>
+        </div>
+        <button id="btnMapping">生成参数</button>
+      </section>
+
+      <section class="card">
+        <h2>2) 参数映射结果</h2>
+        <pre id="mappingOutput" class="output output-scroll"></pre>
+      </section>
+
+      <section class="card">
+        <h2>3) Prompt 预览</h2>
+        <pre id="promptOutput" class="output output-scroll"></pre>
+      </section>
+
+      <section class="card">
+        <h2>4) 生成区</h2>
+        <div class="actions">
+          <button id="btnGenerate">生成 20-30 秒音频</button>
+          <button id="btnGenerateFull">一键生成完整曲目（多段 + librosa/pydub 拼接）</button>
+          <span id="status" class="status">idle</span>
+        </div>
+        <p class="hint">
+          云端生成 4 段后，由本地 Python（librosa 节拍/强拍 + pydub 导出）按 3 秒重叠、对数淡化与能量匹配拼接。需先
+          <code>pip install -r requirements.txt</code>，并保证 <code>python</code> 可用或设置 <code>PYTHON_PATH</code>；每段裁剪仍使用 ffmpeg。
+        </p>
+        <p id="error" class="error"></p>
+        <pre id="fullTrackOutput" class="output output-scroll"></pre>
+      </section>
+
+      <section class="card">
+        <h2>5) 播放导出区</h2>
+        <audio id="player" controls></audio>
+        <a id="downloadLink" download target="_blank">下载音频</a>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

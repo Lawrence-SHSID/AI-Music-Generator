@@ -1,0 +1,82 @@
+# AI Music Generator MVP
+
+关键词与起始三音驱动的 AI 音乐生成最小实现版本：
+
+- 输入：关键词（默认 `快乐,草原,现代`）+ 起始三音（默认 `C4 E4 G4`）
+- 处理：映射到音乐参数并组装 Stable Audio prompt
+- 输出：20-30 秒音频（通过 Replicate 生成）
+
+## 1. 环境要求
+
+- Node.js 18+
+- Replicate 账号与 API Token
+- ffmpeg（用于每段云端下载后的时长裁剪）
+  - 若系统 PATH 未配置，可在 `.env` 设置 `FFMPEG_PATH`（Windows 示例：`D:/tools/ffmpeg/bin/ffmpeg.exe`）
+- Python 3.10+（用于四段合并：`scripts/merge_four_segments.py`）
+  - 安装依赖：`pip install -r requirements.txt`
+  - 若命令行中 `python` 不可用，可在 `.env` 设置 `PYTHON_PATH` 指向解释器
+
+## 2. 安装与启动
+
+```bash
+npm install
+```
+
+复制环境变量模板并填写：
+
+```bash
+copy .env.example .env
+```
+
+启动服务：
+
+```bash
+npm run dev
+```
+
+浏览器访问：`http://localhost:3000`
+
+排障：在浏览器打开 `http://localhost:3000/api/debug-env` 可查看 `REPLICATE_MODEL`、ffmpeg 等是否已从 `.env` 加载（不返回 token 明文）。`debugApiVersion` 为 `3` 表示当前服务版本较新。
+
+## 3. 最小演示流程
+
+1. 在输入区保持默认关键词和起始三音。
+2. 点击 `生成参数` 查看 mapping 与 prompt。
+3. 点击 `生成 20-30 秒音频`。
+4. 任务成功后，在播放器试听并通过下载链接保存音频。
+5. 点击 `一键生成完整曲目（多段 + librosa/pydub 拼接）`：云端依次生成 Intro/A/B/Outro 四段 WAV，本地用 **librosa**（节拍/强拍估计）与 **pydub**（导出）按 3 秒重叠、对数淡化与能量匹配规则拼接为整曲。
+
+## 4. 项目结构
+
+- `server.js`: 后端 API、关键词映射、prompt 组装、Replicate 调用
+- `public/index.html`: 单页 UI
+- `public/app.js`: 前端交互逻辑（映射、生成、轮询、播放下载）
+- `public/styles.css`: 页面样式
+- `outputs/`: 生成任务 metadata 与音频输出
+- `scripts/merge_four_segments.py`: 四段拼接（librosa + numpy + pydub）
+- `docs/`: 规划与规格文档
+
+## 5. 当前实现范围（MVP）
+
+- 已完成：
+  - 关键词参数映射（快乐/草原/现代）
+  - 起始三音输入与旋律预览占位
+  - prompt 自动生成与展示
+  - Replicate 异步任务创建与状态轮询
+  - 完整曲目：四段云端生成 + ffmpeg 逐段裁剪 + Python（librosa/pydub）智能重叠拼接
+- 未完成：
+  - 更精细的节拍/调性全局对齐（当前为每对相邻段的启发式强拍对齐）
+  - 高级冲突优化和后期混音
+
+## 6. 常见问题
+
+- `REPLICATE_API_TOKEN is missing`：
+  - 未设置 `.env` 或 token 无效。
+- `Failed to start generation request` 且 `detail` 含 422/unknown field：
+  - 不同模型输入字段不同。`stackadoc/stable-audio-open-1.0` 使用 `seconds_total`（本仓库已自动映射 UI 中的“时长”）；不要使用错误的 `duration`/`output_format` 组合。
+- `404 Not Found` 且 URL 含 `stability-ai/stable-audio-open-1.0`：
+  - 该路径在 Replicate 上可能不存在或对你不可用。请在 `.env` 中设置可用的模型（如 `stackadoc/stable-audio-open-1.0` 或带版本号的完整 slug），并确认服务从项目根目录启动以便加载 `.env`。
+- 生成超时：
+  - 网络波动或模型队列拥堵，重试即可。
+- 任务成功但无 `audioUrl`：
+  - 模型返回结构变化，需根据返回数据字段适配。

@@ -1,0 +1,19 @@
+# Secrets — never commit
+.env
+.env.local
+
+# Dependencies
+node_modules/
+
+# Generated outputs (optional: remove this line if you want outputs in repo)
+outputs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db

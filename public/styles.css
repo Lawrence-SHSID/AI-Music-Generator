@@ -1,0 +1,122 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f6fb;
+  color: #1e2a38;
+}
+
+.container {
+  max-width: 960px;
+  margin: 24px auto;
+  padding: 0 16px 32px;
+}
+
+h1 {
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  margin-top: 0;
+  color: #4f5f75;
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #5a6b82;
+  line-height: 1.45;
+}
+
+.card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+  border: 1px solid #dce2ec;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+input {
+  padding: 8px;
+  border: 1px solid #bcc7d6;
+  border-radius: 6px;
+}
+
+button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #3264ff;
+  color: white;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #2a55d6;
+}
+
+.output {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f8fafc;
+  border: 1px solid #dce2ec;
+  border-radius: 6px;
+  padding: 12px;
+  min-height: 90px;
+}
+
+/* 约 20 行高度，超出纵向滚动 */
+.output-scroll {
+  min-height: 0;
+  line-height: 1.4;
+  max-height: calc(1.4em * 20);
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status {
+  font-weight: 700;
+}
+
+.error {
+  color: #b00020;
+  min-height: 20px;
+}
+
+#player {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+#downloadLink {
+  color: #3256c8;
+  text-decoration: none;
+}
+
+#downloadLink.disabled {
+  color: #8391a6;
+  pointer-events: none;
+}

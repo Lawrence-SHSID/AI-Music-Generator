@@ -1,0 +1,20 @@
+{
+  "name": "music-generator",
+  "version": "1.0.0",
+  "description": "Keyword-driven AI music generator MVP",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "replicate": "^1.4.0"
+  }
+}
