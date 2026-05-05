@@ -2,7 +2,7 @@
 
 关键词与起始三音驱动的 AI 音乐生成最小实现版本：
 
-- 输入：关键词（默认 `快乐,草原,现代`）+ 起始三音（默认 `C4 E4 G4`）
+- 输入：关键词（默认 `快乐,草原,现代`；词表见 `docs/keyword_taxonomy.md`，服务端从 `data/keyword_profiles.json` 加载）+ 起始三音（默认 `C4 E4 G4`）
 - 处理：映射到音乐参数并组装 Stable Audio prompt
 - 输出：20-30 秒音频（通过 Replicate 生成）
 
@@ -34,6 +34,12 @@ copy .env.example .env
 npm run dev
 ```
 
+Phase 1 映射验收（无需 Replicate）：
+
+```bash
+npm run verify:mapping
+```
+
 浏览器访问：`http://localhost:3000`
 
 排障：在浏览器打开 `http://localhost:3000/api/debug-env` 可查看 `REPLICATE_MODEL`、ffmpeg 等是否已从 `.env` 加载（不返回 token 明文）。`debugApiVersion` 为 `3` 表示当前服务版本较新。
@@ -48,18 +54,24 @@ npm run dev
 
 ## 4. 项目结构
 
-- `server.js`: 后端 API、关键词映射、prompt 组装、Replicate 调用
+- `server.js`: 后端 API、prompt 组装、Replicate 调用
+- `lib/keywordMerge.js`: 关键词规范化与合并（供服务与 `npm run verify:mapping` 共用）
+- `lib/harmonyTables.js`: 阶段 2 风格/场景默认调式与和弦族表（见 `docs/harmony_rules.md`）
 - `public/index.html`: 单页 UI
 - `public/app.js`: 前端交互逻辑（映射、生成、轮询、播放下载）
 - `public/styles.css`: 页面样式
 - `outputs/`: 生成任务 metadata 与音频输出
 - `scripts/merge_four_segments.py`: 四段拼接（librosa + numpy + pydub）
-- `docs/`: 规划与规格文档
+- `docs/`: 规划与规格文档（含 `mapping_spec.md`、`harmony_rules.md` 阶段 2 和声/调式规则）
+- `data/keyword_profiles.json`、`data/keyword_aliases.json`: 关键词 profile 与别名（含中英文近义词；`node scripts/seed_keyword_data.js` 批量写出；规范化后同规范词会去重）
+- `scripts/seed_keyword_data.js`: 根据词表生成上述 JSON
 
 ## 5. 当前实现范围（MVP）
 
-- 已完成：
-  - 关键词参数映射（快乐/草原/现代）
+- 已完成（Phase 1 词表 / 合并 / 可解释性 / 验收）：
+  - 关键词参数映射（`docs/keyword_taxonomy.md` + `data/*.json`；合并逻辑在 `lib/keywordMerge.js`）
+  - 合并权重、`fieldSources`、`mergeLog`；规格与算例见 `docs/mapping_spec.md`；`npm run verify:mapping` 锁定回归
+  - Phase 2（已闭合）：`harmonyTables` + `merge`（`modeHint`/`scaleHint`、`harmonyHint`、风格/场景表）；`fieldSources`（`tagLineage`、`byInstrument`）；`buildPrompt` / `buildSectionPrompt`；别名与 **`normalizeKeywords` 去重**；见 `docs/mapping_spec.md`、`docs/harmony_rules.md`
   - 起始三音输入与旋律预览占位
   - prompt 自动生成与展示
   - Replicate 异步任务创建与状态轮询

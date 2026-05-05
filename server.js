@@ -23,36 +23,11 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/outputs", express.static(path.join(__dirname, "outputs")));
 
-const keywordProfiles = {
-  快乐: {
-    mood: ["happy", "bright", "uplifting"],
-    bpmRange: [110, 128],
-    contourBias: "ascending",
-    rhythmDensity: 0.55,
-    notes: "Prefer stepwise motion and positive energy.",
-  },
-  草原: {
-    scene: ["grassland", "open air", "spacious"],
-    modeHint: "major pentatonic",
-    rhythmDensity: 0.42,
-    instruments: ["flute-like lead", "plucked strings", "soft pad"],
-    notes: "Longer notes near phrase endings, gentle descending cadence.",
-  },
-  现代: {
-    style: ["modern", "light electronic", "cinematic pop"],
-    bpmRange: [108, 122],
-    instruments: ["light electronic drums", "soft bass", "ambient texture"],
-    notes: "Blend clean electronic layers with acoustic flavor.",
-  },
-};
-
-const keywordAliases = {
-  happy: "快乐",
-  joy: "快乐",
-  grassland: "草原",
-  prairie: "草原",
-  modern: "现代",
-};
+const {
+  keywordProfiles,
+  normalizeKeywords,
+  mergeKeywordConfig,
+} = require(path.join(__dirname, "lib", "keywordMerge.js"));
 
 function getReplicateToken() {
   const raw =
@@ -70,88 +45,49 @@ function ensureThreeSeedNotes(seedNotes) {
   return seedNotes.map((note) => String(note).trim().toUpperCase());
 }
 
-function normalizeKeywords(inputKeywords) {
-  let list = [];
-  if (Array.isArray(inputKeywords)) list = inputKeywords;
-  if (typeof inputKeywords === "string") {
-    list = inputKeywords.split(",").map((x) => x.trim());
-  }
-
-  return list
-    .map((k) => String(k).trim())
-    .filter(Boolean)
-    .map((k) => keywordAliases[k.toLowerCase()] || k);
-}
-
-function mergeKeywordConfig(keywords) {
-  const validKeywords = keywords.filter((k) => keywordProfiles[k]);
-  const moods = [];
-  const scenes = [];
-  const styles = [];
-  const instruments = new Set();
-  const notes = [];
-  const bpmRanges = [];
-  const densities = [];
-
-  for (const keyword of validKeywords) {
-    const profile = keywordProfiles[keyword];
-    if (profile.mood) moods.push(...profile.mood);
-    if (profile.scene) scenes.push(...profile.scene);
-    if (profile.style) styles.push(...profile.style);
-    if (profile.instruments) {
-      for (const inst of profile.instruments) instruments.add(inst);
-    }
-    if (profile.notes) notes.push(`[${keyword}] ${profile.notes}`);
-    if (profile.bpmRange) bpmRanges.push(profile.bpmRange);
-    if (typeof profile.rhythmDensity === "number") densities.push(profile.rhythmDensity);
-  }
-
-  const mergedBpm = bpmRanges.length
-    ? Math.round(
-        bpmRanges.reduce((sum, [min, max]) => sum + (min + max) / 2, 0) / bpmRanges.length
-      )
-    : 116;
-
-  const rhythmDensity = densities.length
-    ? Number((densities.reduce((a, b) => a + b, 0) / densities.length).toFixed(2))
-    : 0.45;
-
-  return {
-    keywords: validKeywords,
-    moodTags: moods.length ? [...new Set(moods)] : ["balanced", "emotional"],
-    sceneTags: scenes.length ? [...new Set(scenes)] : ["open", "cinematic"],
-    styleTags: styles.length ? [...new Set(styles)] : ["modern instrumental"],
-    bpm: mergedBpm,
-    mode: "C major pentatonic",
-    chordProgression: ["C", "G", "Am", "F"],
-    rhythmDensity,
-    melodyContour: "gentle_up_down",
-    instrumentation: [...instruments].length
-      ? [...instruments]
-      : ["flute-like lead", "soft pad", "light electronic drums"],
-    phraseStructure: "A4+A4",
-    explainNotes: notes,
-  };
-}
-
 function rhythmDensityToText(value) {
   if (value < 0.4) return "low density with notable breathing space";
   if (value < 0.6) return "medium-low density with breathing space";
   return "medium density and more movement";
 }
 
+function melodyContourToText(contour) {
+  const c = String(contour || "").trim();
+  if (c === "gentle_up_down") return "gentle up-and-down, phrase-end slight descending";
+  return c || "gentle up-and-down, phrase-end slight descending";
+}
+
+/** Single line: how mode/chords were chosen (from mapping.mergeMeta). */
+function buildHarmonyFootnote(mapping) {
+  const mm = mapping?.mergeMeta;
+  if (!mm || typeof mm !== "object") return "";
+  const bits = [];
+  if (mm.modeRule) {
+    bits.push(
+      `mode=${mm.modeRule}${mm.modeSourceKeyword ? ` (${mm.modeSourceKeyword})` : ""}`
+    );
+  }
+  if (mm.chordRule) {
+    bits.push(
+      `chords=${mm.chordRule}${mm.chordSourceKeyword ? ` (${mm.chordSourceKeyword})` : ""}`
+    );
+  }
+  return bits.length ? `Mapping: ${bits.join("; ")}.` : "";
+}
+
 function buildPrompt(mapping, seedNotes, duration) {
+  const harmonyFoot = buildHarmonyFootnote(mapping);
   return `Generate a ${duration}s instrumental music clip.
 
-Mood: ${mapping.moodTags.join(", ")}.
 Style: ${mapping.styleTags.join(", ")}.
 Scene: ${mapping.sceneTags.join(", ")}.
+Mood: ${mapping.moodTags.join(", ")}.
 
 Tempo: ${mapping.bpm} BPM.
 Scale/Mode: ${mapping.mode}.
-Harmony: ${mapping.chordProgression.join(" - ")}.
-Rhythm density: ${rhythmDensityToText(mapping.rhythmDensity)}.
-Melodic contour: gentle up-and-down, phrase-end slight descending.
+Harmony (chord outline): ${mapping.chordProgression.join(" - ")}.
+${harmonyFoot ? `${harmonyFoot}\n` : ""}Rhythm density: ${rhythmDensityToText(mapping.rhythmDensity)}.
+Melodic contour: ${melodyContourToText(mapping.melodyContour)}.
 
 Instrumentation: ${mapping.instrumentation.join(", ")}.
 Melodic seed notes (must be recognizable near the beginning): ${seedNotes.join(" ")}.
@@ -321,14 +257,19 @@ async function trimAudioWithFfmpeg(inputPath, outputPath, durationSeconds) {
   ]);
 }
 
-function buildSectionPrompt(basePrompt, sectionName) {
+function buildSectionPrompt(basePrompt, sectionName, mapping) {
   const sectionHints = {
     intro: "Section role: Intro. Keep it sparse, atmospheric, and gently establishing motif.",
     a: "Section role: Main A. Present the main motif clearly with moderate energy.",
     b: "Section role: Variation B. Add slight rhythmic variation and texture layers.",
     outro: "Section role: Outro. Resolve softly and reduce density near the end.",
   };
-  return `${basePrompt}\n\n${sectionHints[sectionName] || ""}`;
+  const hint = sectionHints[sectionName] || "";
+  const continuity =
+    mapping && typeof mapping === "object"
+      ? `\n\nContinuity: This segment belongs to one continuous piece. Keep ~${mapping.bpm} BPM, stay in the stated mode (${mapping.mode}), and treat the chord outline (${mapping.chordProgression.join(" - ")}) as the harmonic backbone—do not change tonal center or genre versus the block above.`
+      : "";
+  return `${basePrompt}\n\n${hint}${continuity}`;
 }
 
 async function runPythonMerge(inputPaths, outputPath) {
@@ -387,7 +328,11 @@ async function runFullTrackJob(job, payload) {
   for (let i = 0; i < plan.length; i += 1) {
     const section = plan[i];
     const sectionDuration = durations[i];
-    const prompt = buildSectionPrompt(buildPrompt(mapping, seedNotes, sectionDuration), section.name);
+    const prompt = buildSectionPrompt(
+      buildPrompt(mapping, seedNotes, sectionDuration),
+      section.name,
+      mapping
+    );
     const seed = seedBase + i;
     let predictionInfo;
     let result;
@@ -490,6 +435,7 @@ app.post("/api/mapping", (req, res) => {
   const keywords = normalizeKeywords(req.body.keywords);
   const seedNotes = ensureThreeSeedNotes(req.body.seedNotes);
   const mapping = mergeKeywordConfig(keywords);
+  const unrecognizedKeywords = keywords.filter((k) => !keywordProfiles[k]);
   const duration = Number(req.body.duration) || 25;
   const prompt = buildPrompt(mapping, seedNotes, duration);
 
@@ -499,6 +445,7 @@ app.post("/api/mapping", (req, res) => {
     duration,
     prompt,
     melodyPreview: buildMelodyPreview(seedNotes),
+    unrecognizedKeywords,
   });
 });
 
@@ -628,11 +575,6 @@ app.get("/api/generate/:jobId", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Music Generator server running at http://localhost:${PORT}`);
-  console.log(`Replicate token loaded: ${getReplicateToken() ? "yes" : "no"}`);
-});
-
 app.get("/api/debug-env", (_req, res) => {
   const hasToken = Boolean(getReplicateToken());
   const envTokenLikeKeys = Object.keys(process.env).filter((key) =>
@@ -652,4 +594,9 @@ app.get("/api/debug-env", (_req, res) => {
       ffmpegReason: ffmpegCheck.ok ? null : ffmpegCheck.reason,
     });
   });
+});
+
+app.listen(PORT, () => {
+  console.log(`Music Generator server running at http://localhost:${PORT}`);
+  console.log(`Replicate token loaded: ${getReplicateToken() ? "yes" : "no"}`);
 });

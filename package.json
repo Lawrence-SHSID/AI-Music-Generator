@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "dev": "node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "verify:mapping": "node scripts/verify_mapping_acceptance.js"
   },
   "keywords": [],
   "author": "",
