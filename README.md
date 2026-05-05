@@ -2,7 +2,7 @@
 
 关键词与起始三音驱动的 AI 音乐生成最小实现版本：
 
-- 输入：关键词（默认 `快乐,草原,现代`；词表见 `docs/keyword_taxonomy.md`，服务端从 `data/keyword_profiles.json` 加载）+ 起始三音（默认 `C4 E4 G4`）
+- 输入：关键词（首屏默认为空，可点选词表或手输；词表见 `docs/keyword_taxonomy.md`，服务端从 `data/keyword_profiles.json` 加载）+ 起始三音（默认 `C4 E4 G4`）
 - 处理：映射到音乐参数并组装 Stable Audio prompt
 - 输出：20-30 秒音频（通过 Replicate 生成）
 
@@ -46,11 +46,11 @@ npm run verify:mapping
 
 ## 3. 最小演示流程
 
-1. 在输入区保持默认关键词和起始三音。
-2. 点击 `生成参数` 查看 mapping 与 prompt。
-3. 点击 `生成 20-30 秒音频`。
+1. 在第一步输入关键词（或点词表 chip）与起始三音。
+2. 点击 **「下一步：生成参数」** 生成 mapping 与 prompt 并进入第二步预览。
+3. 第二步点击「下一步」进入第三步，再点击 **一键生成完整曲目**。
 4. 任务成功后，在播放器试听并通过下载链接保存音频。
-5. 点击 `一键生成完整曲目（多段 + librosa/pydub 拼接）`：云端依次生成 Intro/A/B/Outro 四段 WAV，本地用 **librosa**（节拍/强拍估计）与 **pydub**（导出）按 3 秒重叠、对数淡化与能量匹配规则拼接为整曲。
+5. 完整曲目：云端依次生成 Intro/A/B/Outro 四段 WAV，本地 **Python**（`scripts/merge_four_segments.py`）用 librosa / pydub 拼接；参数与验收见 **`docs/merge_pipeline.md`**。本地回归：`python scripts/test_merge_four_segments.py`。
 
 ## 4. 项目结构
 
@@ -61,8 +61,8 @@ npm run verify:mapping
 - `public/app.js`: 前端交互逻辑（映射、生成、轮询、播放下载）
 - `public/styles.css`: 页面样式
 - `outputs/`: 生成任务 metadata 与音频输出
-- `scripts/merge_four_segments.py`: 四段拼接（librosa + numpy + pydub）
-- `docs/`: 规划与规格文档（含 `mapping_spec.md`、`harmony_rules.md` 阶段 2 和声/调式规则）
+- `scripts/merge_four_segments.py`: 四段拼接（librosa + numpy + pydub）；`scripts/test_merge_four_segments.py` 无网回归
+- `docs/`: 规划与规格文档（含 `mapping_spec.md`、`harmony_rules.md`、`merge_pipeline.md` 拼接与验收）
 - `data/keyword_profiles.json`、`data/keyword_aliases.json`: 关键词 profile 与别名（含中英文近义词；`node scripts/seed_keyword_data.js` 批量写出；规范化后同规范词会去重）
 - `scripts/seed_keyword_data.js`: 根据词表生成上述 JSON
 
@@ -75,9 +75,9 @@ npm run verify:mapping
   - 起始三音输入与旋律预览占位
   - prompt 自动生成与展示
   - Replicate 异步任务创建与状态轮询
-  - 完整曲目：四段云端生成 + ffmpeg 逐段裁剪 + Python（librosa/pydub）智能重叠拼接
-- 未完成：
-  - 更精细的节拍/调性全局对齐（当前为每对相邻段的启发式强拍对齐）
+  - 完整曲目：四段云端生成 + ffmpeg 逐段裁剪 + Python（librosa/pydub）智能重叠拼接；小节网格吸附、chroma 半音对齐、可配置重叠/能量阈值、失败时回退微交叉拼接（见 `docs/merge_pipeline.md`）
+- 未完成 / 可增强：
+  - 更重的频谱包络匹配、时间伸缩对齐 BPM
   - 高级冲突优化和后期混音
 
 ## 6. 常见问题
